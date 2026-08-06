@@ -1,0 +1,1216 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mô Phỏng 3D Núi Lửa Phun Trào</title>
+    <!-- Phông chữ Be Vietnam Pro tối ưu tiếng Việt -->
+    <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@300;400;600;800&display=swap" rel="stylesheet">
+    <style>
+        body, button, input, textarea {
+            margin: 0;
+            overflow: hidden;
+            /* Nền Gradient Không gian sâu thẳm Xanh Navy */
+            background: radial-gradient(circle at 50% 50%, #06112a 0%, #010308 100%);
+            font-family: 'Be Vietnam Pro', sans-serif;
+            color: #e0e0e0;
+        }
+
+        /* Lưới Holographic phong cách Phòng Lab Không gian */
+        body::before {
+            content: ""; position: absolute; top: 0; left: 0; width: 100vw; height: 100vh;
+            background-image: 
+                linear-gradient(rgba(0, 242, 254, 0.03) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(0, 242, 254, 0.03) 1px, transparent 1px);
+            background-size: 50px 50px;
+            z-index: 0; pointer-events: none;
+        }
+
+        /* Lớp ánh sáng ban ngày (Hiện lên ở Giai đoạn 3) */
+        #day-sky {
+            position: absolute; top: 0; left: 0; width: 100vw; height: 100vh;
+            background: linear-gradient(180deg, #60a5fa 0%, #e0f2fe 100%);
+            opacity: 0; z-index: 0; pointer-events: none;
+            transition: opacity 3s ease;
+        }
+
+        canvas {
+            display: block;
+            width: 100vw;
+            height: 100vh;
+            position: relative;
+            z-index: 1;
+        }
+
+        /* Khung Panel Cực kỳ Cao cấp (Flat Glassmorphism) */
+        .panel {
+            position: absolute;
+            background: rgba(2, 6, 23, 0.75);
+            backdrop-filter: blur(24px);
+            -webkit-backdrop-filter: blur(24px);
+            border: 1px solid rgba(0, 242, 254, 0.2);
+            border-top: 3px solid #00f2fe;
+            border-radius: 12px;
+            padding: 24px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.9), inset 0 1px 0 rgba(255,255,255,0.1);
+            z-index: 10;
+            transition: opacity 0.5s ease, transform 0.5s ease;
+        }
+
+        #control-panel {
+            top: 24px;
+            left: 80px; 
+            width: 300px;
+        }
+
+        /* Nút Master Ẩn/Hiện toàn bộ UI (Chế độ tập trung - Zen Mode) */
+        #btn-master-ui {
+            position: absolute;
+            top: 24px;
+            left: 24px;
+            width: 44px;
+            height: 44px;
+            padding: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 8px;
+            z-index: 100;
+            font-size: 20px;
+            background: rgba(6, 12, 28, 0.6);
+            border: 1px solid rgba(0, 242, 254, 0.3);
+            backdrop-filter: blur(10px);
+            color: #00f2fe;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        #btn-master-ui:hover { background: rgba(0, 242, 254, 0.1); transform: scale(1.05); }
+
+        /* Nút Biểu tượng tương lai (Mở Thư viện ảnh) */
+        .futuristic-circle {
+            position: absolute; top: 80px; left: 24px; width: 44px; height: 44px;
+            border-radius: 50%; background: rgba(6, 12, 28, 0.6);
+            border: 2px solid #00f2fe; color: #00f2fe; font-size: 20px;
+            display: flex; align-items: center; justify-content: center;
+            cursor: pointer; z-index: 100; box-shadow: 0 0 15px rgba(0,242,254,0.4);
+            backdrop-filter: blur(10px); transition: all 0.3s ease;
+            animation: pulse-circle 2s infinite;
+        }
+        .futuristic-circle:hover { transform: scale(1.1); background: rgba(0,242,254,0.2); }
+        @keyframes pulse-circle {
+            0% { box-shadow: 0 0 0 0 rgba(0, 242, 254, 0.7); }
+            70% { box-shadow: 0 0 0 10px rgba(0, 242, 254, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(0, 242, 254, 0); }
+        }
+
+        /* Hộp Thuyết Minh Bám Phải - Layout Tối Giản */
+        #narration-box {
+            position: absolute;
+            top: 24px; 
+            right: 24px;
+            width: 340px;
+            background: rgba(6, 12, 28, 0.7);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border-left: 3px solid #00f2fe;
+            border-radius: 8px;
+            padding: 24px;
+            text-align: left;
+            z-index: 20;
+            display: none;
+            box-shadow: -10px 20px 40px rgba(0, 0, 0, 0.6);
+            transition: opacity 0.5s ease, transform 0.5s ease;
+        }
+
+        #narration-title {
+            font-size: 12px;
+            color: #00f2fe;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+        }
+
+        #narration-text {
+            font-size: 15px;
+            line-height: 1.6;
+            color: #e2e8f0; 
+            font-weight: 400;
+        }
+
+        .speaking-indicator {
+            display: inline-block;
+            width: 8px;
+            height: 8px;
+            background-color: #00f2fe;
+            border-radius: 50%;
+            margin-right: 12px;
+            animation: pulse 1s infinite;
+        }
+
+        @keyframes pulse {
+            0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(0, 242, 254, 0.7); }
+            70% { transform: scale(1.3); box-shadow: 0 0 0 8px rgba(0, 242, 254, 0); }
+            100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(0, 242, 254, 0); }
+        }
+
+        h1 {
+            font-size: 20px;
+            font-weight: 800;
+            background: linear-gradient(90deg, #4facfe 0%, #00f2fe 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin: 0 0 6px 0;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        
+        .subtitle {
+            font-size: 11px;
+            color: #94a3b8;
+            margin-bottom: 24px;
+            padding-bottom: 16px;
+            border-bottom: 1px dashed rgba(0, 242, 254, 0.2);
+            font-weight: 600;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+        }
+
+        .btn-main {
+            width: 100%;
+            padding: 14px;
+            background: linear-gradient(135deg, #0288d1, #01579b);
+            border: 1px solid rgba(0, 242, 254, 0.3);
+            color: white;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 12px;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            transition: all 0.3s ease;
+            margin-bottom: 12px;
+            box-shadow: 0 4px 15px rgba(2, 136, 209, 0.3);
+            font-family: inherit;
+        }
+
+        .btn-main:hover { 
+            background: linear-gradient(135deg, #039be5, #0277bd);
+            border-color: #00f2fe;
+            box-shadow: 0 0 20px rgba(0, 242, 254, 0.4);
+        }
+
+        .btn-group {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+
+        button.btn-tool {
+            flex: 1;
+            padding: 10px;
+            background: rgba(255,255,255,0.02);
+            border: 1px solid rgba(255,255,255,0.1);
+            color: #cbd5e1;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 11px;
+            font-weight: 600;
+            text-transform: uppercase;
+            transition: all 0.3s ease;
+            font-family: inherit;
+        }
+
+        button.btn-tool:hover { background: rgba(0, 242, 254, 0.1); color: #fff; border-color: rgba(0, 242, 254, 0.3); }
+        button.btn-tool.active { background: rgba(0, 242, 254, 0.15); border-color: #00f2fe; color: #00f2fe; box-shadow: 0 0 15px rgba(0,242,254,0.3); }
+
+        /* Modal Thư viện Khoa học */
+        .modal-panel {
+            top: 50%; left: 50%; transform: translate(-50%, -50%) scale(0.9);
+            width: 85%; max-width: 900px; max-height: 85vh; display: none;
+            flex-direction: column; opacity: 0; z-index: 999;
+        }
+        .modal-panel.show { display: flex; opacity: 1; transform: translate(-50%, -50%) scale(1); }
+        
+        #btn-close-gallery {
+            position: absolute; top: 15px; right: 15px; background: transparent;
+            border: none; color: #00f2fe; font-size: 20px; cursor: pointer; transition: 0.3s;
+        }
+        #btn-close-gallery:hover { color: #ff5722; transform: scale(1.2); }
+        
+        #gallery-container {
+            display: flex; gap: 20px; overflow-y: auto; padding: 10px 0; margin-bottom: 0;
+            flex-wrap: wrap;
+        }
+        /* Custom Scrollbar for Gallery */
+        #gallery-container::-webkit-scrollbar { width: 6px; }
+        #gallery-container::-webkit-scrollbar-track { background: rgba(255,255,255,0.05); border-radius: 4px; }
+        #gallery-container::-webkit-scrollbar-thumb { background: rgba(0, 242, 254, 0.5); border-radius: 4px; }
+
+        .gallery-card {
+            flex: 1; min-width: 250px; background: rgba(255,255,255,0.05); border: 1px solid rgba(0,242,254,0.2);
+            border-radius: 8px; overflow: hidden; display: flex; flex-direction: column;
+        }
+        .img-placeholder {
+            height: 180px; background: rgba(0,0,0,0.5); display: flex; align-items: center; 
+            justify-content: center; color: #94a3b8; font-size: 12px; text-align: center; padding: 10px; font-style: italic;
+        }
+        .gallery-card img { width: 100%; height: 180px; object-fit: cover; }
+        .gallery-card .desc { padding: 12px; font-size: 13px; color: #e2e8f0; line-height: 1.5; text-align: center; }
+
+        .upload-section {
+            background: rgba(0,0,0,0.3); padding: 15px; margin: 15px; border-radius: 8px; 
+            border: 1px dashed rgba(0,242,254,0.4); display: flex; flex-direction: column; gap: 8px;
+        }
+        .form-input {
+            width: 100%; padding: 8px; background: rgba(255,255,255,0.1); box-sizing: border-box;
+            border: 1px solid rgba(0,242,254,0.2); color: white; border-radius: 4px; font-family: inherit; font-size: 12px;
+        }
+
+        /* Chú thích 3D - Nâng cấp chuẩn Cấu tạo Khoa học (HUD Style) */
+        .annotation {
+            position: absolute;
+            background: linear-gradient(90deg, rgba(2, 6, 23, 0.95) 0%, rgba(2, 6, 23, 0.4) 100%);
+            backdrop-filter: blur(8px);
+            border-left: 2px solid #00f2fe;
+            color: #fff;
+            padding: 8px 16px;
+            border-radius: 0 8px 8px 0;
+            font-size: 12px;
+            font-weight: 600;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.3s ease;
+            white-space: nowrap;
+            z-index: 10;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.6);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        
+        /* Mũi tên chỉ (Line & Dot) */
+        .annotation::before {
+            content: ''; position: absolute; left: -40px; top: 50%;
+            width: 40px; height: 1px; background: #00f2fe;
+        }
+        .annotation::after {
+            content: ''; position: absolute; left: -44px; top: calc(50% - 4px);
+            width: 8px; height: 8px; border: 2px solid #00f2fe; border-radius: 50%; background: #010308;
+            box-shadow: 0 0 10px #00f2fe;
+        }
+
+        .annotation.red { border-left-color: #ff5722; }
+        .annotation.red::before { background: #ff5722; }
+        .annotation.red::after { border-color: #ff5722; box-shadow: 0 0 10px #ff5722; }
+
+        /* Vòng Tròn Phép Thuật (Chân núi 3D) */
+        .magic-circle-3d {
+            position: absolute;
+            width: 36px; height: 36px;
+            border-radius: 50%;
+            background: radial-gradient(circle, rgba(0, 242, 254, 0.9) 0%, rgba(0, 242, 254, 0.2) 70%);
+            border: 2px solid #00f2fe;
+            box-shadow: 0 0 15px #00f2fe, 0 0 30px #00f2fe;
+            color: #fff; font-size: 18px; font-weight: bold;
+            display: flex; align-items: center; justify-content: center;
+            cursor: pointer; z-index: 15;
+            animation: float-magic 2s infinite ease-in-out;
+            pointer-events: auto; /* Clickable in 3D overlay */
+            opacity: 0;
+            transition: all 0.3s ease;
+        }
+        .magic-circle-3d:hover {
+            transform: scale(1.2);
+            box-shadow: 0 0 25px #00f2fe, 0 0 50px #00f2fe;
+        }
+        @keyframes float-magic {
+            0% { transform: translateY(0) scale(1); box-shadow: 0 0 10px #00f2fe; }
+            50% { transform: translateY(-10px) scale(1.1); box-shadow: 0 0 25px #00f2fe; }
+            100% { transform: translateY(0) scale(1); box-shadow: 0 0 10px #00f2fe; }
+        }
+
+        /* Thanh Timeline Dưới cùng */
+        #timeline-panel {
+            position: absolute; bottom: 24px; right: 24px;
+            background: rgba(6, 12, 28, 0.6); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+            border: 1px solid rgba(0, 242, 254, 0.15);
+            border-radius: 8px; padding: 16px; z-index: 15;
+            display: flex; flex-direction: column; gap: 12px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.8);
+            transition: opacity 0.5s ease, transform 0.5s ease;
+        }
+        .timeline-title { font-size: 10px; color: #00f2fe; text-transform: uppercase; text-align: right; font-weight: 800; letter-spacing: 1px; }
+        .timeline-btns { display: flex; gap: 8px; }
+        .btn-phase {
+            padding: 8px 12px; background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.1);
+            color: #cbd5e1; border-radius: 4px; cursor: pointer; font-size: 11px; font-weight: 600; transition: all 0.3s ease;
+            font-family: inherit;
+        }
+        .btn-phase:hover { background: rgba(0,242,254,0.1); border-color: rgba(0,242,254,0.3); color: white; }
+        .btn-phase.active { background: rgba(0,242,254,0.15); border-color: #00f2fe; color: #00f2fe; box-shadow: 0 0 10px rgba(0,242,254,0.3); }
+
+        /* Màn hình chờ */
+        #splash-screen {
+            position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+            background: #010308; z-index: 9999; display: flex; flex-direction: column; justify-content: center; align-items: center;
+            transition: opacity 1s ease;
+        }
+        .fire-loader { position: relative; width: 100px; height: 100px; }
+        .flame { position: absolute; bottom: 0; left: 50%; transform: translateX(-50%); border-radius: 50% 0 50% 50%; transform-origin: center bottom; animation: flicker 1.5s ease-in-out infinite alternate; }
+        .flame.red { width: 80px; height: 80px; background: #ff3300; box-shadow: 0 0 20px #ff3300; animation-delay: 0.2s; transform: translateX(-50%) rotate(45deg); }
+        .flame.orange { width: 60px; height: 60px; background: #ff6600; box-shadow: 0 0 15px #ff6600; animation-delay: 0.4s; transform: translateX(-50%) rotate(45deg); }
+        .flame.yellow { width: 40px; height: 40px; background: #ffcc00; box-shadow: 0 0 10px #ffcc00; animation-delay: 0.6s; transform: translateX(-50%) rotate(45deg); }
+        .flame.white { width: 20px; height: 20px; background: #ffffff; box-shadow: 0 0 5px #ffffff; animation-delay: 0.8s; transform: translateX(-50%) rotate(45deg); }
+        @keyframes flicker { 0% { transform: translateX(-50%) rotate(45deg) scale(0.9); } 100% { transform: translateX(-50%) rotate(45deg) scale(1.1); } }
+        .splash-text { margin-top: 30px; color: #ff5722; font-size: 14px; font-weight: 800; text-transform: uppercase; letter-spacing: 3px; animation: pulse-text 1.5s infinite; }
+        @keyframes pulse-text { 0% { opacity: 0.4; } 50% { opacity: 1; } 100% { opacity: 0.4; } }
+
+        /* Lớp học CSS: Ẩn mọi giao diện để tập trung mô phỏng */
+        body.zen-mode #control-panel,
+        body.zen-mode #timeline-panel,
+        body.zen-mode #btn-gallery-modal,
+        body.zen-mode #narration-box,
+        body.zen-mode .magic-circle-3d {
+            opacity: 0 !important;
+            pointer-events: none !important;
+            transform: scale(0.95);
+        }
+    </style>
+</head>
+<body>
+    <div id="splash-screen">
+        <div class="fire-loader">
+            <div class="flame red"></div>
+            <div class="flame orange"></div>
+            <div class="flame yellow"></div>
+            <div class="flame white"></div>
+        </div>
+        <div class="splash-text">Phòng Lab Địa Lý</div>
+    </div>
+
+    <div id="day-sky"></div>
+
+    <!-- Nút Ẩn/Hiện toàn bộ giao diện (Mắt) -->
+    <button id="btn-master-ui" title="Bật/Tắt Giao Diện (Tập trung xem 3D)">
+        <span id="ui-icon">👁️</span>
+    </button>
+
+    <!-- Nút Biểu tượng Mở Thư viện -->
+    <button id="btn-gallery-modal" class="futuristic-circle" title="Thư viện Thực tế & Canh tác">
+        🌍
+    </button>
+
+    <div id="ui-container">
+        <!-- Bảng Điều Khiển -->
+        <div id="control-panel" class="panel">
+            <h1>Mô Phỏng 3D<br>Núi Lửa Phun Trào</h1>
+            <div class="subtitle">Hoạt động của núi lửa</div>
+
+            <button id="btn-start-tour" class="btn-main">▶ Bắt Đầu Học Tập</button>
+            <button id="btn-toggle-sound" class="btn-main" style="background: rgba(255,255,255,0.05); border-color: rgba(255,255,255,0.1); box-shadow:none; display: flex; align-items: center; justify-content: center; gap: 8px;">
+                <span id="sound-icon">🔊</span> <span>Đang Bật Âm Thanh</span>
+            </button>
+
+            <div style="margin-top: 20px;">
+                <h2 style="font-size: 10px; color: #94a3b8; margin-bottom: 12px; text-transform: uppercase; letter-spacing: 1px;">Công cụ quan sát độc lập</h2>
+                <div class="btn-group">
+                    <button id="btn-xray" class="btn-tool">Cắt Lớp (X-Ray)</button>
+                    <button id="btn-annotate" class="btn-tool">Cấu Tạo</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Hộp Thuyết Minh Bám Phải -->
+        <div id="narration-box">
+            <div id="narration-title"><span class="speaking-indicator" id="speaker-icon" style="display:none;"></span> <span id="title-text">Giai Đoạn 1</span></div>
+            <div id="narration-text">Đang tải dữ liệu...</div>
+        </div>
+
+        <!-- Thanh Timeline -->
+        <div id="timeline-panel">
+            <div class="timeline-title">Điều Hướng</div>
+            <div class="timeline-btns">
+                <button id="btn-p1" class="btn-phase">1. Đối lưu</button>
+                <button id="btn-p2" class="btn-phase">2. Phun trào</button>
+                <button id="btn-p3" class="btn-phase">3. Tạo đất</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Thư viện Ảnh (Đã nâng cấp chức năng Upload kép) -->
+    <div id="gallery-modal" class="panel modal-panel">
+        <button id="btn-close-gallery">✖</button>
+        <h2 style="color: #00f2fe; margin-top:0; font-size: 16px; border-bottom: 1px solid rgba(0,242,254,0.3); padding-bottom: 10px; text-transform: uppercase;">Khám Phá: Em Có Biết?</h2>
+        
+        <div id="gallery-container">
+            <!-- Khung 1: Núi Lửa Hoạt Động -->
+            <div class="gallery-card">
+                <h3 style="color: #ff5722; font-size: 13px; text-align: center; margin: 10px 0; text-transform: uppercase;">Khu Vực Núi Lửa Hoạt Động</h3>
+                <img id="preview-img-1" src="" style="display: none;">
+                <div id="default-img-1" class="img-placeholder">[Chưa tải ảnh núi lửa ngoài đời thực]</div>
+                <div id="preview-text-1" class="desc">Chưa có thông tin...</div>
+                
+                <div class="upload-section">
+                    <input type="file" id="file-upload-1" accept="image/*" class="form-input">
+                    <textarea id="text-upload-1" placeholder="Nhập thông tin cho khung 1 (VD: Cảnh phun trào dung nham)..." class="form-input" rows="2" style="resize: none;"></textarea>
+                    <button onclick="saveGallery(1)" class="btn-main" style="padding: 8px; margin-bottom: 0;">Lưu Dữ Liệu Khung 1</button>
+                </div>
+            </div>
+
+            <!-- Khung 2: Đất Ba-dan Canh Tác -->
+            <div class="gallery-card">
+                <h3 style="color: #4caf50; font-size: 13px; text-align: center; margin: 10px 0; text-transform: uppercase;">Đất Ba-Dan & Nông Nghiệp</h3>
+                <img id="preview-img-2" src="" style="display: none;">
+                <div id="default-img-2" class="img-placeholder">[Chưa tải ảnh đất ba-dan canh tác]</div>
+                <div id="preview-text-2" class="desc">Chưa có thông tin...</div>
+                
+                <div class="upload-section">
+                    <input type="file" id="file-upload-2" accept="image/*" class="form-input">
+                    <textarea id="text-upload-2" placeholder="Nhập thông tin cho khung 2 (VD: Cây trồng công nghiệp)..." class="form-input" rows="2" style="resize: none;"></textarea>
+                    <button onclick="saveGallery(2)" class="btn-main" style="padding: 8px; margin-bottom: 0;">Lưu Dữ Liệu Khung 2</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Nhãn chú thích Cấu tạo Khoa học -->
+    <div id="anno-crater" class="annotation red">Miệng Núi Lửa</div>
+    <div id="anno-vent" class="annotation red">Ống Phun Chính</div>
+    <div id="anno-magma" class="annotation red">Lò Mắc-ma</div>
+    <div id="anno-soil" class="annotation">Đất Ba-dan Đỏ Phì Nhiêu</div>
+    <div id="anno-crop" class="annotation">Khu Vực Nông Nghiệp & Nông Dân</div>
+    
+    <!-- Vòng tròn Phép thuật chân núi -->
+    <div id="magic-circle" class="magic-circle-3d" title="Khám Phá Thực Tế: Em Có Biết?">✨</div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    
+    <script>
+        // HỆ THỐNG LƯU TRỮ KHÔNG GIỚI HẠN (INDEXED DB)
+        const idbName = "VolcanoLabDB";
+        const storeName = "galleryData";
+        let idb;
+
+        function initIDB() {
+            return new Promise((resolve) => {
+                const req = indexedDB.open(idbName, 1);
+                req.onupgradeneeded = (e) => {
+                    let db = e.target.result;
+                    if(!db.objectStoreNames.contains(storeName)) {
+                        db.createObjectStore(storeName);
+                    }
+                };
+                req.onsuccess = (e) => { idb = e.target.result; resolve(); };
+                req.onerror = (e) => { console.error("IDB Error"); resolve(); }; 
+            });
+        }
+
+        function saveIDB(key, value) {
+            if(!idb) return Promise.resolve();
+            return new Promise((resolve) => {
+                const tx = idb.transaction(storeName, 'readwrite');
+                tx.objectStore(storeName).put(value, key);
+                tx.oncomplete = resolve;
+            });
+        }
+
+        function getIDB(key, callback) {
+            if(!idb) return;
+            const tx = idb.transaction(storeName, 'readonly');
+            const req = tx.objectStore(storeName).get(key);
+            req.onsuccess = () => callback(req.result);
+        }
+
+        // 3D SCENE SETUP
+        const scene = new THREE.Scene();
+        scene.fog = new THREE.FogExp2(0x010308, 0.005); 
+
+        // Bầu trời sao (Deep Space)
+        const starGeo = new THREE.BufferGeometry();
+        const starCount = 2000;
+        const starPos = new Float32Array(starCount * 3);
+        for(let i=0; i<starCount; i++) {
+            starPos[i*3] = (Math.random() - 0.5) * 400;
+            starPos[i*3+1] = Math.random() * 200;
+            starPos[i*3+2] = (Math.random() - 0.5) * 400;
+        }
+        starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+        const starMat = new THREE.PointsMaterial({color: 0xffffff, size: 0.8, transparent: true, opacity: 0.7});
+        const stars = new THREE.Points(starGeo, starMat);
+        scene.add(stars);
+
+        const camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.1, 1000);
+        camera.position.set(0, 40, 80); 
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(window.devicePixelRatio);
+        renderer.shadowMap.enabled = true;
+        renderer.setClearColor(0x000000, 0); 
+        document.body.appendChild(renderer.domElement);
+
+        const controls = new THREE.OrbitControls(camera, renderer.domElement);
+        controls.target.set(0, 15, 0); 
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.05;
+        controls.maxPolarAngle = Math.PI / 2 - 0.05;
+
+        let userInteracting = false;
+        controls.addEventListener('start', () => { userInteracting = true; });
+
+        const synth = window.speechSynthesis;
+        let currentUtterance = null;
+        let isMuted = false;
+
+        function playVoice(text) {
+            if (synth.speaking) synth.cancel(); 
+            if (isMuted) return; 
+            currentUtterance = new SpeechSynthesisUtterance(text);
+            currentUtterance.lang = 'vi-VN'; 
+            currentUtterance.rate = 1.0;     
+            currentUtterance.onstart = () => { document.getElementById('speaker-icon').style.display = 'inline-block'; };
+            currentUtterance.onend = () => { document.getElementById('speaker-icon').style.display = 'none'; };
+            synth.speak(currentUtterance);
+        }
+
+        let isTourRunning = false;
+        let tourStartTime = 0;
+        let currentPhase = 0;
+        let targetCameraPos = new THREE.Vector3(0, 40, 80);
+        let targetControlsTarget = new THREE.Vector3(0, 15, 0);
+
+        const terrainSegments = 150; 
+        const geometry = new THREE.PlaneGeometry(200, 200, terrainSegments, terrainSegments);
+        geometry.rotateX(-Math.PI / 2);
+        const positionAttribute = geometry.attributes.position;
+        const originalPositions = new Float32Array(positionAttribute.count);
+
+        for (let i = 0; i < positionAttribute.count; i++) {
+            let x = positionAttribute.getX(i); let z = positionAttribute.getZ(i);
+            let dist = Math.sqrt(x*x + z*z); let height = 0;
+            if (dist < 50) height = 38 * Math.exp(-dist * dist / 400); 
+            if (dist < 9) { height -= (9 - dist) * 4.5; height += (Math.random() * 1.5 - 0.75); } 
+            if (dist >= 9 && dist < 70) {
+                height += Math.sin(x * 0.3) * Math.cos(z * 0.3) * 2.0;
+                height += Math.sin(x * 1.5) * Math.cos(z * 1.5) * 0.8;
+                if(dist > 10 && dist < 45) {
+                    let angle = Math.atan2(z, x);
+                    height -= Math.abs(Math.sin(angle * 12)) * 3.0 * (45-dist)/45;
+                }
+            }
+            positionAttribute.setY(i, height); originalPositions[i] = height; 
+        }
+        geometry.computeVertexNormals();
+
+        // MÀU ĐẤT BA-DAN (Chuẩn đỏ rỉ sắt)
+        const terrainColorOriginal = new THREE.Color(0x1a1a20); 
+        const terrainColorFertile = new THREE.Color(0x8B3A2B);  
+        const terrainMaterial = new THREE.MeshStandardMaterial({ color: terrainColorOriginal, roughness: 1.0, metalness: 0.1, flatShading: true });
+        const volcanoMesh = new THREE.Mesh(geometry, terrainMaterial);
+        volcanoMesh.receiveShadow = true; volcanoMesh.castShadow = true;
+        scene.add(volcanoMesh);
+
+        // HỆ THỐNG CÂY CỐI
+        const treeCount = 600;
+        const trunkGeo = new THREE.CylinderGeometry(0.3, 0.5, 2.0, 6);
+        trunkGeo.translate(0, 1.0, 0); 
+        const trunkMat = new THREE.MeshStandardMaterial({ color: 0x4e342e, roughness: 1.0, transparent: true, opacity: 0 });
+        const trunkMesh = new THREE.InstancedMesh(trunkGeo, trunkMat, treeCount);
+        trunkMesh.castShadow = true;
+        scene.add(trunkMesh);
+
+        const leafGeo = new THREE.IcosahedronGeometry(1.5, 0); 
+        leafGeo.translate(0, 2.8, 0); 
+        const leafMat = new THREE.MeshStandardMaterial({ color: 0x2e7d32, roughness: 0.9, flatShading: true, transparent: true, opacity: 0 });
+        const leafMesh = new THREE.InstancedMesh(leafGeo, leafMat, treeCount);
+        leafMesh.castShadow = true;
+        scene.add(leafMesh);
+
+        // HỆ THỐNG NÔNG DÂN NGƯỜI QUE (CỬ ĐỘNG)
+        const stickmen = [];
+        const stickmanMat = new THREE.MeshStandardMaterial({ color: 0xe5c05c, roughness: 0.9, transparent: true, opacity: 0 }); 
+        const hatMat = new THREE.MeshStandardMaterial({ color: 0xffd54f, roughness: 0.9, transparent: true, opacity: 0 }); 
+        const hoeMat = new THREE.MeshStandardMaterial({ color: 0x5d4037, roughness: 0.8, transparent: true, opacity: 0 }); 
+
+        function createStickman() {
+            const root = new THREE.Group();
+            const bodyPivot = new THREE.Group();
+            bodyPivot.position.y = 0; 
+            root.add(bodyPivot);
+
+            // Thân
+            const torsoGeo = new THREE.CylinderGeometry(0.12, 0.12, 0.8, 8);
+            const torso = new THREE.Mesh(torsoGeo, stickmanMat);
+            torso.position.y = 0.4;
+            bodyPivot.add(torso);
+
+            // Đầu
+            const headGeo = new THREE.SphereGeometry(0.18, 16, 16);
+            const head = new THREE.Mesh(headGeo, stickmanMat);
+            head.position.y = 0.9;
+            bodyPivot.add(head);
+
+            // Nón lá
+            const hatGeo = new THREE.ConeGeometry(0.4, 0.2, 16);
+            const hat = new THREE.Mesh(hatGeo, hatMat);
+            hat.position.y = 1.05;
+            bodyPivot.add(hat);
+
+            // Cánh tay cầm cuốc
+            const armGeo = new THREE.CylinderGeometry(0.06, 0.06, 0.7, 8);
+            const arm = new THREE.Mesh(armGeo, stickmanMat);
+            arm.position.set(0, 0.5, 0.3);
+            arm.rotation.x = Math.PI / 4;
+            bodyPivot.add(arm);
+
+            // Cán cuốc
+            const handleGeo = new THREE.CylinderGeometry(0.04, 0.04, 1.4, 8);
+            const handle = new THREE.Mesh(handleGeo, hoeMat);
+            handle.position.set(0, 0.2, 0.6);
+            handle.rotation.x = -Math.PI / 4;
+            bodyPivot.add(handle);
+            
+            // Lưỡi cuốc
+            const bladeGeo = new THREE.BoxGeometry(0.2, 0.25, 0.04);
+            const blade = new THREE.Mesh(bladeGeo, hoeMat);
+            blade.position.set(0, -0.4, 0.6);
+            blade.rotation.x = -Math.PI / 4;
+            bodyPivot.add(blade);
+
+            return { root, bodyPivot };
+        }
+
+        const dummy = new THREE.Object3D(); 
+        let treeIndex = 0;
+
+        for (let i = 0; i < positionAttribute.count; i++) {
+            let x = positionAttribute.getX(i); let y = positionAttribute.getY(i); let z = positionAttribute.getZ(i);
+            let dist = Math.sqrt(x*x + z*z);
+            
+            // Render Cây
+            if(dist > 25 && dist < 80 && Math.random() > 0.90 && treeIndex < treeCount) {
+                dummy.position.set(x, y, z); 
+                dummy.rotation.set(0, Math.random() * Math.PI, 0); 
+                let s = 0.5 + Math.random() * 0.8; dummy.scale.set(s, s, s);
+                dummy.updateMatrix(); 
+                trunkMesh.setMatrixAt(treeIndex, dummy.matrix); 
+                leafMesh.setMatrixAt(treeIndex, dummy.matrix);
+                treeIndex++;
+            }
+            
+            // Phân bổ Người Que Nông Dân
+            if(dist > 30 && dist < 70 && Math.random() > 0.93 && stickmen.length < 40) {
+                let sm = createStickman();
+                sm.root.position.set(x, y, z);
+                sm.root.rotation.y = Math.atan2(x, z) + Math.PI; // Xoay mặt về hướng núi
+                sm.offset = Math.random() * Math.PI * 2; // Lệch pha để không vung cuốc đều tăm tắp
+                sm.speed = 3 + Math.random() * 2;
+                scene.add(sm.root);
+                stickmen.push(sm);
+            }
+        }
+        trunkMesh.count = treeIndex; leafMesh.count = treeIndex;
+
+        // HIỆU ỨNG PHÉP THUẬT 3D TẠI CHÂN NÚI
+        const bursts = [];
+        const magicColors = [0x00ffff, 0xff00ff, 0xffff00, 0x00ff00, 0xff5722];
+        function createMagicBurst() {
+            const burstCount = 200;
+            const burstGeo = new THREE.BufferGeometry();
+            const burstPos = new Float32Array(burstCount * 3);
+            const burstVel = [];
+            const burstCol = new Float32Array(burstCount * 3);
+            
+            for(let i=0; i<burstCount; i++) {
+                burstPos[i*3] = 28; burstPos[i*3+1] = 2; burstPos[i*3+2] = 28; // Tọa độ Dấu tròn
+                
+                let theta = Math.random() * Math.PI * 2;
+                let phi = Math.acos((Math.random() * 2) - 1);
+                let speed = 0.5 + Math.random() * 2.0;
+                
+                burstVel.push({
+                    x: Math.sin(phi) * Math.cos(theta) * speed,
+                    y: Math.sin(phi) * Math.sin(theta) * speed + 0.8, 
+                    z: Math.cos(phi) * speed
+                });
+                
+                let color = new THREE.Color(magicColors[Math.floor(Math.random() * magicColors.length)]);
+                burstCol[i*3] = color.r; burstCol[i*3+1] = color.g; burstCol[i*3+2] = color.b;
+            }
+            
+            burstGeo.setAttribute('position', new THREE.BufferAttribute(burstPos, 3));
+            burstGeo.setAttribute('color', new THREE.BufferAttribute(burstCol, 3));
+            
+            const burstMat = new THREE.PointsMaterial({ size: 2.0, vertexColors: true, transparent: true, opacity: 1.0, blending: THREE.AdditiveBlending, depthWrite: false });
+            const burstPoints = new THREE.Points(burstGeo, burstMat);
+            scene.add(burstPoints);
+            bursts.push({ points: burstPoints, vel: burstVel, life: 1.0 });
+        }
+
+        // MAGMA & DUNG NHAM
+        const magmaGeo = new THREE.SphereGeometry(8, 64, 64);
+        const magmaMat = new THREE.MeshStandardMaterial({ color: 0xff1100, emissive: 0xff3300, emissiveIntensity: 2.0, roughness: 0.2 });
+        const magmaChamber = new THREE.Mesh(magmaGeo, magmaMat);
+        magmaChamber.position.set(0, -12, 0); scene.add(magmaChamber);
+        const magmaOriginalPos = new Float32Array(magmaGeo.attributes.position.array);
+
+        const pipeGeo = new THREE.CylinderGeometry(2.5, 4, 30, 32);
+        const pipeMesh = new THREE.Mesh(pipeGeo, magmaMat);
+        pipeMesh.position.set(0, 2, 0); scene.add(pipeMesh);
+
+        // HIỆU ỨNG HẠT LỬA NĂNG LƯỢNG (Sắp trào/ Rực cháy)
+        const energyCount = 400;
+        const energyGeo = new THREE.BufferGeometry();
+        const energyPos = new Float32Array(energyCount * 3);
+        const energyData = [];
+        for(let i=0; i<energyCount; i++) {
+            energyPos[i*3] = (Math.random()-0.5)*12;
+            energyPos[i*3+1] = -16 + Math.random()*15;
+            energyPos[i*3+2] = (Math.random()-0.5)*12;
+            energyData.push({ speed: 0.2 + Math.random()*0.5, xOsc: Math.random()*Math.PI*2, zOsc: Math.random()*Math.PI*2 });
+        }
+        energyGeo.setAttribute('position', new THREE.BufferAttribute(energyPos, 3));
+        const energyMat = new THREE.PointsMaterial({ color: 0xffcc22, size: 2.5, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false });
+        const energyPoints = new THREE.Points(energyGeo, energyMat);
+        scene.add(energyPoints);
+        energyPoints.visible = false;
+
+        magmaChamber.visible = false; pipeMesh.visible = false;
+
+        const lavaParticleCount = 1000; 
+        const lavaParticleGeo = new THREE.BufferGeometry();
+        const lavaParticlePos = new Float32Array(lavaParticleCount * 3);
+        const lavaParticleData = [];
+        for(let i=0; i<lavaParticleCount; i++) {
+            let streamId = Math.floor(Math.random() * 4); let baseAngle = streamId * (Math.PI / 2); 
+            let grooveAngle = baseAngle + (Math.random() - 0.5) * 0.5; let radius = Math.random() * 3; 
+            lavaParticlePos[i*3] = Math.cos(grooveAngle) * radius; lavaParticlePos[i*3+1] = 0; lavaParticlePos[i*3+2] = Math.sin(grooveAngle) * radius;
+            lavaParticleData.push({ state: 'shooting', currentY: Math.random()*10, vy: 1.0 + Math.random()*2.5, angle: grooveAngle, radius: radius, speed: 0.04 + Math.random()*0.08, offsetY: Math.random() * 2.0 });
+        }
+        lavaParticleGeo.setAttribute('position', new THREE.BufferAttribute(lavaParticlePos, 3));
+        
+        const canvasLava = document.createElement('canvas'); canvasLava.width = 32; canvasLava.height = 32; const ctxLava = canvasLava.getContext('2d');
+        const gradLava = ctxLava.createRadialGradient(16, 16, 0, 16, 16, 16);
+        gradLava.addColorStop(0, 'rgba(255, 255, 255, 1)'); gradLava.addColorStop(0.3, 'rgba(255, 100, 0, 0.9)'); gradLava.addColorStop(1, 'rgba(255, 0, 0, 0)');
+        ctxLava.fillStyle = gradLava; ctxLava.fillRect(0,0,32,32); const texLava = new THREE.CanvasTexture(canvasLava);
+        
+        const lavaMaterial = new THREE.PointsMaterial({ color: 0xffddaa, size: 16.0, map: texLava, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
+        const lavaPoints = new THREE.Points(lavaParticleGeo, lavaMaterial); scene.add(lavaPoints);
+
+        const smokeCount = 800; const smokeGeo = new THREE.BufferGeometry(); const smokePos = new Float32Array(smokeCount * 3); const smokeVel = [];
+        for(let i = 0; i < smokeCount; i++) {
+            smokePos[i*3] = (Math.random() - 0.5) * 4; smokePos[i*3+1] = 5 + Math.random() * 10; smokePos[i*3+2] = (Math.random() - 0.5) * 4;
+            smokeVel.push({ y: 1.5 + Math.random()*3.0, x: (Math.random() - 0.5)*1.5, z: (Math.random() - 0.5)*1.5 });
+        }
+        smokeGeo.setAttribute('position', new THREE.BufferAttribute(smokePos, 3));
+        const smokeCanvas = document.createElement('canvas'); smokeCanvas.width = 64; smokeCanvas.height = 64; const ctx = smokeCanvas.getContext('2d');
+        const gradient = ctx.createRadialGradient(32, 32, 0, 32, 32, 32); gradient.addColorStop(0, 'rgba(20,20,20,0.9)'); gradient.addColorStop(1, 'rgba(20,20,20,0)');
+        ctx.fillStyle = gradient; ctx.fillRect(0,0,64,64); const smokeTexture = new THREE.CanvasTexture(smokeCanvas);
+        const smokeMaterial = new THREE.PointsMaterial({ color: 0x555555, size: 35, transparent: true, opacity: 0, map: smokeTexture, depthWrite: false });
+        const smokeParticles = new THREE.Points(smokeGeo, smokeMaterial); scene.add(smokeParticles);
+
+        const ambientLight = new THREE.AmbientLight(0x151b29, 1.2); scene.add(ambientLight);
+        const dirLight = new THREE.DirectionalLight(0xccddff, 0.4); 
+        dirLight.position.set(50, 60, -30); dirLight.castShadow = true; scene.add(dirLight);
+        const rimLight = new THREE.DirectionalLight(0x00f2fe, 1.2); 
+        rimLight.position.set(-60, 20, -50); scene.add(rimLight);
+        const craterLight = new THREE.PointLight(0xff3300, 0, 150); 
+        craterLight.position.set(0, 32, 0); scene.add(craterLight);
+
+        const ui = {
+            btnStart: document.getElementById('btn-start-tour'), btnToggleSound: document.getElementById('btn-toggle-sound'),
+            btnXray: document.getElementById('btn-xray'), btnAnnotate: document.getElementById('btn-annotate'), 
+            btnMasterUI: document.getElementById('btn-master-ui'),
+            btnGallery: document.getElementById('btn-gallery-modal'), btnCloseGallery: document.getElementById('btn-close-gallery'),
+            modalGallery: document.getElementById('gallery-modal'),
+            narrationBox: document.getElementById('narration-box'), narTitle: document.getElementById('title-text'), narText: document.getElementById('narration-text'),
+            btnPhases: [document.getElementById('btn-p1'), document.getElementById('btn-p2'), document.getElementById('btn-p3')],
+            annos: [
+                { el: document.getElementById('anno-crater'), pos: new THREE.Vector3(0, 35, 0), phase: [0,1,2,3] },
+                { el: document.getElementById('anno-vent'), pos: new THREE.Vector3(0, 12, 0), phase: [0,1,2] },
+                { el: document.getElementById('anno-magma'), pos: new THREE.Vector3(0, -10, 0), phase: [0,1] },
+                { el: document.getElementById('anno-soil'), pos: new THREE.Vector3(15, 10, 15), phase: [0,3] },
+                { el: document.getElementById('anno-crop'), pos: new THREE.Vector3(-25, 5, 0), phase: [0,3] },
+                { el: document.getElementById('magic-circle'), pos: new THREE.Vector3(28, 2, 28), phase: [0,1,2,3] } // Dấu tròn chân núi
+            ]
+        };
+
+        let isXray = false; let isAnnotating = false; let isUIHidden = false;
+
+        // XỬ LÝ LƯU TRỮ INDEXED DB (KHÔNG GIỚI HẠN DUNG LƯỢNG)
+        window.saveGallery = function(id) {
+            const fileInput = document.getElementById('file-upload-' + id);
+            const textInput = document.getElementById('text-upload-' + id).value;
+            
+            if (textInput) {
+                saveIDB('vulcan_text_' + id, textInput);
+                document.getElementById('preview-text-' + id).innerText = textInput;
+            }
+
+            if(fileInput.files[0]) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    const base64 = e.target.result;
+                    saveIDB('vulcan_img_' + id, base64).then(() => {
+                        document.getElementById('preview-img-' + id).src = base64;
+                        document.getElementById('preview-img-' + id).style.display = 'block';
+                        document.getElementById('default-img-' + id).style.display = 'none';
+                        alert("Đã lưu hình ảnh chất lượng cao và thông tin của khung " + id + " thành công!");
+                    }).catch(() => {
+                        alert("Có lỗi xảy ra khi lưu ảnh. Vui lòng thử lại!");
+                    });
+                }
+                reader.readAsDataURL(fileInput.files[0]);
+            } else {
+                alert("Đã cập nhật thông tin chữ cho khung " + id + "!");
+            }
+        };
+
+        function loadGallery() {
+            for(let i=1; i<=2; i++) {
+                getIDB('vulcan_text_' + i, (savedText) => {
+                    if(savedText) {
+                        document.getElementById('text-upload-' + i).value = savedText;
+                        document.getElementById('preview-text-' + i).innerText = savedText;
+                    }
+                });
+                getIDB('vulcan_img_' + i, (savedImg) => {
+                    if(savedImg) {
+                        document.getElementById('preview-img-' + i).src = savedImg;
+                        document.getElementById('preview-img-' + i).style.display = 'block';
+                        document.getElementById('default-img-' + i).style.display = 'none';
+                    }
+                });
+            }
+        }
+
+        // TÍNH NĂNG "EM CÓ BIẾT"
+        const triggerGallery = () => {
+            ui.modalGallery.classList.add('show');
+            let text1 = "Đây là ảnh minh họa khu vực núi lửa đang hoạt động ngoài đời thực.";
+            let text2 = "Đây là ảnh người dân canh tác trên đất đỏ ba-dan.";
+            
+            let p1 = new Promise(res => getIDB('vulcan_text_1', val => res(val || text1)));
+            let p2 = new Promise(res => getIDB('vulcan_text_2', val => res(val || text2)));
+            
+            Promise.all([p1, p2]).then(texts => {
+                playVoice("Em có biết? " + texts[0] + " Bên cạnh đó, " + texts[1]);
+            });
+        };
+
+        ui.btnGallery.addEventListener('click', triggerGallery);
+
+        // HIỆU ỨNG PHÉP THUẬT KHI CLICK VÒNG TRÒN CHÂN NÚI
+        document.getElementById('magic-circle').addEventListener('click', function(e) {
+            // CSS Animation
+            this.style.transition = 'all 0.5s ease';
+            this.style.transform = 'scale(2) rotate(180deg)';
+            this.style.background = 'radial-gradient(circle, rgba(255, 0, 255, 0.9) 0%, rgba(0, 242, 254, 0.2) 70%)';
+            this.style.boxShadow = '0 0 50px #ff00ff, 0 0 100px #00ffff';
+            
+            // 3D Burst Animation
+            createMagicBurst();
+            
+            setTimeout(() => {
+                this.style.transform = '';
+                this.style.background = '';
+                this.style.boxShadow = '';
+                triggerGallery();
+            }, 600);
+        });
+
+        ui.btnCloseGallery.addEventListener('click', () => {
+            ui.modalGallery.classList.remove('show');
+            if(synth.speaking) synth.cancel();
+        });
+
+
+        setTimeout(() => { const splash = document.getElementById('splash-screen'); splash.style.opacity = '0'; setTimeout(() => { splash.style.display = 'none'; }, 1000); }, 5000);
+
+        ui.btnToggleSound.addEventListener('click', () => {
+            isMuted = !isMuted; const icon = document.getElementById('sound-icon');
+            if (isMuted) { icon.innerText = '🔇'; ui.btnToggleSound.querySelector('span:nth-child(2)').innerText = 'Đã Tắt Âm Thanh'; if (synth.speaking) synth.cancel(); } 
+            else { icon.innerText = '🔊'; ui.btnToggleSound.querySelector('span:nth-child(2)').innerText = 'Đang Bật Âm Thanh'; if (isTourRunning && currentPhase !== 0) playVoice(tourData.find(d => d.phase === currentPhase).text); }
+        });
+
+        ui.btnMasterUI.addEventListener('click', () => {
+            isUIHidden = !isUIHidden; document.body.classList.toggle('zen-mode', isUIHidden);
+            document.getElementById('ui-icon').innerText = isUIHidden ? '🙈' : '👁️';
+        });
+
+        ui.btnXray.addEventListener('click', () => toggleXray(!isXray));
+        function toggleXray(forceState) {
+            isXray = forceState; terrainMaterial.wireframe = isXray; terrainMaterial.transparent = isXray; terrainMaterial.opacity = isXray ? 0.15 : 1.0;
+            magmaChamber.visible = isXray; magmaMat.transparent = isXray; magmaMat.opacity = isXray ? 0.3 : 1.0; pipeMesh.visible = isXray; energyPoints.visible = isXray; ui.btnXray.classList.toggle('active', isXray);
+        }
+
+        ui.btnAnnotate.addEventListener('click', () => {
+            isAnnotating = !isAnnotating; ui.btnAnnotate.classList.toggle('active', isAnnotating);
+        });
+
+        const tourData = [
+            {
+                time: 0, phase: 1, title: "1. Hiện Tượng Đối Lưu", 
+                text: "Mắc-ma là đá nóng chảy, nằm sâu dưới lớp vỏ Trái Đất. Tại đây, hiện tượng đối lưu nhiệt khiến vật chất nóng nhẹ nổi lên, sau đó nguội và chìm xuống. Quá trình này, tạo ra một áp suất cực kỳ lớn, tác động liên tục lên vỏ Trái Đất.",
+                action: () => {
+                    toggleXray(true); userInteracting = false; 
+                    targetCameraPos.set(0, -10, 30); targetControlsTarget.set(0, -10, 0);
+                    playVoice(tourData[0].text);
+                }
+            },
+            {
+                time: 21000, phase: 2, title: "2. Phun Trào Mắc-Ma", 
+                text: "Khi áp suất vượt quá giới hạn chịu đựng của đất đá, mắc-ma sẽ phun trào qua miệng núi lửa! Mắc-ma tràn ra bề mặt, được gọi là dung nham, mang theo nhiệt độ rất cao, cùng các khí núi lửa, và tro bụi độc hại.",
+                action: () => {
+                    toggleXray(false); userInteracting = false;
+                    targetCameraPos.set(0, 45, 20); targetControlsTarget.set(0, 35, 0); 
+                    smokeMaterial.opacity = 1.0; lavaMaterial.opacity = 1.0; craterLight.intensity = 50; 
+                    playVoice(tourData[1].text);
+                }
+            },
+            {
+                time: 39000, phase: 3, title: "3. Quá Trình Phong Hóa", 
+                text: "Dung nham sau khi nguội lạnh, sẽ trải qua quá trình phong hóa lâu dài, hình thành nên lớp đất ba-dan màu đỏ vô cùng giàu khoáng chất. Lớp đất màu mỡ này, giúp thảm thực vật phục hồi nhanh chóng và thu hút người dân đến canh tác.",
+                action: () => {
+                    smokeMaterial.opacity = 0; userInteracting = false;
+                    targetCameraPos.set(-20, 10, 25); targetControlsTarget.set(-15, 5, 0);
+                    playVoice(tourData[2].text); 
+                }
+            },
+            {
+                time: 58000, phase: 0, title: "Hoàn Thành", 
+                text: "Khóa học kết thúc. Hãy tương tác tự do, ấn biểu tượng Trái Đất bên trái để xem thư viện thực tế, hoặc chọn nút khôi phục.",
+                action: () => {
+                    isTourRunning = false; userInteracting = false;
+                    targetCameraPos.set(0, 40, 80); targetControlsTarget.set(0, 15, 0);
+                    ui.btnStart.innerText = "🔄 Khôi Phục Hiện Trạng"; ui.btnStart.style.display = "block"; playVoice(tourData[3].text);
+                    if(isUIHidden) ui.btnMasterUI.click();
+                }
+            }
+        ];
+
+        ui.btnStart.addEventListener('click', () => {
+            if(synth.speaking) synth.cancel(); isTourRunning = true; tourStartTime = Date.now();
+            ui.btnStart.style.display = "none"; ui.narrationBox.style.display = "block";
+            
+            // RESET MỌI THỨ
+            terrainMaterial.color.copy(terrainColorOriginal); trunkMat.opacity = 0; leafMat.opacity = 0; 
+            stickmanMat.opacity = 0; hatMat.opacity = 0; hoeMat.opacity = 0;
+            lavaMaterial.opacity = 0; smokeMaterial.opacity = 0; ambientLight.intensity = 1.2; dirLight.intensity = 0.4;
+            lavaParticleData.forEach(p => p.radius = 2 + Math.random()*2); 
+            document.getElementById('day-sky').style.opacity = '0'; scene.fog.color.setHex(0x010308);
+            toggleXray(false); 
+            currentPhase = -1; 
+            if(!isUIHidden) ui.btnMasterUI.click();
+        });
+
+        ui.btnPhases.forEach((btn, index) => {
+            btn.addEventListener('click', () => {
+                isTourRunning = false; userInteracting = false; if(synth.speaking) synth.cancel(); 
+                ui.btnStart.style.display = "block"; ui.btnStart.innerText = "▶ Tiếp Tục Phát"; ui.narrationBox.style.display = "block";
+                ui.btnPhases.forEach(b => b.classList.remove('active')); btn.classList.add('active');
+                let phaseData = tourData[index]; currentPhase = phaseData.phase;
+                ui.narTitle.innerText = phaseData.title; ui.narText.innerText = phaseData.text;
+                
+                // RESET
+                terrainMaterial.color.copy(terrainColorOriginal); trunkMat.opacity = 0; leafMat.opacity = 0;
+                stickmanMat.opacity = 0; hatMat.opacity = 0; hoeMat.opacity = 0;
+                lavaMaterial.opacity = 0; smokeMaterial.opacity = 0; ambientLight.intensity = 1.2; dirLight.intensity = 0.4;
+                lavaParticleData.forEach(p => p.radius = 2 + Math.random()*2); 
+                document.getElementById('day-sky').style.opacity = '0'; scene.fog.color.setHex(0x010308);
+                phaseData.action();
+            });
+        });
+
+        function updateAnnotations() {
+            const canvasRect = renderer.domElement.getBoundingClientRect();
+            ui.annos.forEach(anno => {
+                // Xử lý riêng cho Vòng tròn phép thuật chân núi (Luôn hiện nếu không ở zen-mode)
+                if(anno.el.id === 'magic-circle') {
+                    const vector = new THREE.Vector3(); vector.copy(anno.pos); vector.project(camera);
+                    if(vector.z > 1) { anno.el.style.opacity = 0; return; }
+                    const x = (vector.x * .5 + .5) * canvasRect.width; const y = (vector.y * -.5 + .5) * canvasRect.height;
+                    anno.el.style.left = `${x}px`; anno.el.style.top = `${y}px`; anno.el.style.opacity = 1;
+                    return;
+                }
+
+                if(!isAnnotating) { anno.el.style.opacity = 0; return; }
+                if(isTourRunning && !anno.phase.includes(currentPhase)) { anno.el.style.opacity = 0; return; }
+                if(!isTourRunning && currentPhase === 0 && !anno.phase.includes(0)) { anno.el.style.opacity = 0; return; }
+
+                const vector = new THREE.Vector3(); vector.copy(anno.pos); vector.project(camera);
+                if(vector.z > 1) { anno.el.style.opacity = 0; return; }
+                
+                const x = (vector.x * .5 + .5) * canvasRect.width; const y = (vector.y * -.5 + .5) * canvasRect.height;
+                anno.el.style.left = `${x + 40}px`; anno.el.style.top = `${y - 15}px`; anno.el.style.opacity = 1;
+            });
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            const time = Date.now() * 0.001;
+
+            if(isTourRunning) {
+                const elapsed = Date.now() - tourStartTime;
+                let nextPhaseObj = tourData.find(d => d.time > elapsed);
+                let activePhaseObj = tourData[tourData.indexOf(nextPhaseObj) - 1];
+                if(!nextPhaseObj) activePhaseObj = tourData[tourData.length - 1];
+
+                if(activePhaseObj && activePhaseObj.phase !== currentPhase) {
+                    currentPhase = activePhaseObj.phase;
+                    ui.narTitle.innerText = activePhaseObj.title; ui.narText.innerText = activePhaseObj.text;
+                    activePhaseObj.action();
+                }
+                
+                if (!userInteracting) { camera.position.lerp(targetCameraPos, 0.02); controls.target.lerp(targetControlsTarget, 0.02); }
+            } else {
+                if (!userInteracting) { camera.position.lerp(targetCameraPos, 0.05); controls.target.lerp(targetControlsTarget, 0.05); }
+            }
+            controls.update();
+
+            // Cập nhật Vụ Nổ Phép Thuật (Magic Bursts)
+            for(let i = bursts.length - 1; i >= 0; i--) {
+                let b = bursts[i];
+                b.life -= 0.02;
+                if(b.life <= 0) {
+                    scene.remove(b.points); b.points.geometry.dispose(); b.points.material.dispose();
+                    bursts.splice(i, 1); continue;
+                }
+                b.points.material.opacity = b.life;
+                const bPos = b.points.geometry.attributes.position.array;
+                for(let j=0; j < b.vel.length; j++) {
+                    bPos[j*3] += b.vel[j].x; bPos[j*3+1] += b.vel[j].y; bPos[j*3+2] += b.vel[j].z;
+                    b.vel[j].y -= 0.05; // Trọng lực nhẹ
+                }
+                b.points.geometry.attributes.position.needsUpdate = true;
+            }
+
+            // GIAI ĐOẠN 1: HỆ THỐNG ĐỐI LƯU DỮ DỘI VÀ RỰC CHÁY (Aggressive Boiling)
+            if(currentPhase === 1 || isXray) {
+                magmaChamber.rotation.y = time * 0.2;
+                const positions = magmaChamber.geometry.attributes.position;
+                for (let i = 0; i < positions.count; i++) {
+                    const ix = i * 3, iy = i * 3 + 1, iz = i * 3 + 2;
+                    const ox = magmaOriginalPos[ix], oy = magmaOriginalPos[iy], oz = magmaOriginalPos[iz];
+                    
+                    // Dao động mạnh mẽ, hỗn loạn (Boiling effect)
+                    const wave = (Math.sin(ox * 0.6 + time * 8) * Math.cos(oy * 0.6 + time * 8) * 0.6) 
+                               + (Math.sin(ox * 2.5 + time * 20) * 0.2); 
+                               
+                    const dist = Math.sqrt(ox*ox + oy*oy + oz*oz);
+                    if (dist > 0) { positions.array[ix] = ox + (ox/dist) * wave; positions.array[iy] = oy + (oy/dist) * wave; positions.array[iz] = oz + (oz/dist) * wave; }
+                }
+                positions.needsUpdate = true;
+                magmaMat.emissiveIntensity = 1.0 + Math.sin(time*10) * 0.5;
+
+                // Luồng hạt năng lượng lửa bắn mạnh lên trên ống
+                const eArray = energyPoints.geometry.attributes.position.array;
+                for(let i=0; i<energyCount; i++) {
+                    let ey = eArray[i*3+1];
+                    ey += energyData[i].speed;
+                    if (ey > 10) ey = -18; // Đi kịch ống thì quay lại đáy lò
+                    
+                    // Cuộn vòng xóay mạnh vào giữa ống
+                    let ex = eArray[i*3];
+                    let ez = eArray[i*3+2];
+                    ex = ex * 0.95 + Math.sin(time * 5 + energyData[i].xOsc) * 0.1;
+                    ez = ez * 0.95 + Math.cos(time * 5 + energyData[i].zOsc) * 0.1;
+                    if (ey == -18) { ex = (Math.random()-0.5)*14; ez = (Math.random()-0.5)*14; } // Mọc lại toả đều đáy lò
+                    
+                    eArray[i*3] = ex; eArray[i*3+1] = ey; eArray[i*3+2] = ez;
+                }
+                energyPoints.geometry.attributes.position.needsUpdate = true;
+            }
+
+            // GIAI ĐOẠN 2: PHUN TRÀO
+            if(currentPhase === 2) {
+                if(!userInteracting) { camera.position.x += (Math.random() - 0.5) * 0.2; camera.position.y += (Math.random() - 0.5) * 0.2; }
+                craterLight.intensity = 30 + Math.random() * 20;
+
+                const posArray = lavaPoints.geometry.attributes.position.array; 
+                for(let i=0; i<lavaParticleCount; i++) {
+                    let d = lavaParticleData[i]; const idx = i * 3;
+                    if (d.state === 'shooting') {
+                        d.currentY += d.vy; d.vy -= 0.06; 
+                        posArray[idx] = Math.cos(d.angle) * d.radius; posArray[idx+1] = d.currentY; posArray[idx+2] = Math.sin(d.angle) * d.radius;
+                        if (d.vy < 0 && d.currentY < 35 && d.currentY > 10) { d.state = 'flowing'; d.radius = 8 + Math.random() * 3; } 
+                        else if (d.currentY < -10) { d.currentY = 0; d.vy = 1.0 + Math.random()*2.5; }
+                    } else {
+                        d.radius += d.speed; 
+                        if(d.radius > 65) { d.state = 'shooting'; d.radius = Math.random() * 3; d.currentY = 0; d.vy = 1.5 + Math.random()*3.0; }
+                        let x = Math.cos(d.angle) * d.radius; let z = Math.sin(d.angle) * d.radius;
+                        let dist = Math.sqrt(x*x + z*z); let y = 0;
+                        if(dist < 50) y = 38 * Math.exp(-dist * dist / 400); 
+                        if(dist < 9) y -= (9 - dist) * 4.5; 
+                        
+                        let waveY = 0; let waveXZ = 0;
+                        if(dist > 10 && dist < 45) {
+                            y -= Math.abs(Math.sin(d.angle * 12)) * 3.0 * (45-dist)/45;
+                            waveY = Math.sin(dist * 0.5 - time * 10) * 0.8; waveXZ = Math.cos(d.angle * 20 + time * 5) * 0.3;
+                        }
+                        posArray[idx] = x + waveXZ; posArray[idx+1] = y + d.offsetY + waveY; posArray[idx+2] = z + waveXZ;
+                    }
+                }
+                lavaPoints.geometry.attributes.position.needsUpdate = true;
+                
+                const smArray = smokeParticles.geometry.attributes.position.array; 
+                for(let i=0; i<smokeCount; i++) {
+                    const idx = i * 3;
+                    let px = smArray[idx] + smokeVel[i].x; let py = smArray[idx+1] + smokeVel[i].y; let pz = smArray[idx+2] + smokeVel[i].z;
+                    if(py > 45) { px += (px > 0 ? 0.6 : -0.6); pz += (pz > 0 ? 0.6 : -0.6); }
+                    if(py > 150) { py = 5 + Math.random() * 5; px = (Math.random()-0.5)*4; pz = (Math.random()-0.5)*4; }
+                    smArray[idx] = px; smArray[idx+1] = py; smArray[idx+2] = pz;
+                }
+                smokeParticles.geometry.attributes.position.needsUpdate = true;
+            }
+
+            // GIAI ĐOẠN 3: Chuyển đổi môi trường & Hoạt ảnh Người Que
+            if(currentPhase === 3 || currentPhase === 0) {
+                // Đổi màu đất
+                terrainMaterial.color.lerp(terrainColorFertile, 0.005);
+                // Bầu trời sáng sủa
+                document.getElementById('day-sky').style.opacity = '1';
+                scene.fog.color.lerp(new THREE.Color(0xa3dcf0), 0.005);
+                
+                ambientLight.intensity = 1.8; dirLight.intensity = 1.0;
+                craterLight.intensity = Math.max(0, craterLight.intensity - 0.5);
+                if(lavaMaterial.opacity > 0) lavaMaterial.opacity -= 0.005;
+                
+                // Cây cối, vật liệu mọc lên mượt mà
+                if(trunkMat.opacity < 1) { 
+                    trunkMat.opacity += 0.003; 
+                    leafMat.opacity += 0.003; 
+                    stickmanMat.opacity += 0.003;
+                    hatMat.opacity += 0.003;
+                    hoeMat.opacity += 0.003;
+                }
+
+                // Cập nhật chuyển động vung cuốc canh tác của người que (Farming Animation)
+                stickmen.forEach(sm => {
+                    // Cúi gập người vung cuốc theo nhịp điệu toán học
+                    sm.bodyPivot.rotation.x = Math.sin(time * sm.speed + sm.offset) * 0.4 + 0.3; 
+                });
+
+            } else {
+                scene.fog.color.lerp(new THREE.Color(0x010308), 0.05);
+            }
+
+            updateAnnotations();
+            renderer.render(scene, camera);
+        }
+
+        window.addEventListener('resize', () => { camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth, window.innerHeight); });
+        
+        // Khởi tạo cơ sở dữ liệu IndexedDB trước khi chạy Hoạt ảnh
+        window.onload = function() { 
+            initIDB().then(() => {
+                loadGallery();
+                animate(); 
+            });
+        };
+    </script>
+</body>
+</html>
